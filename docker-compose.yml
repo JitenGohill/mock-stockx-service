@@ -1,0 +1,13 @@
+services:
+  mock-stockx:
+    build: .
+    ports:
+      - "4002:4002"
+    environment:
+      - PORT=4002
+      - DB_PATH=/app/server/data/stockx.db
+    volumes:
+      - stockx-data:/app/server/data
+
+volumes:
+  stockx-data:
