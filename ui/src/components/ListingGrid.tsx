@@ -3,10 +3,13 @@ import { ListingCard } from "./ListingCard";
 
 interface ListingGridProps {
   listings: StockXListingUI[];
+  onRefresh: () => void;
 }
 
-export function ListingGrid({ listings }: ListingGridProps) {
-  if (listings.length === 0) {
+export function ListingGrid({ listings, onRefresh }: ListingGridProps) {
+  const liveListings = listings.filter((listing) => listing.status === "ACTIVE");
+
+  if (liveListings.length === 0) {
     return (
       <div
         style={{
@@ -31,8 +34,8 @@ export function ListingGrid({ listings }: ListingGridProps) {
         gap: "16px",
       }}
     >
-      {listings.map((listing) => (
-        <ListingCard key={listing.listingId} listing={listing} />
+      {liveListings.map((listing) => (
+        <ListingCard key={listing.listingId} listing={listing} onRefresh={onRefresh} />
       ))}
     </div>
   );

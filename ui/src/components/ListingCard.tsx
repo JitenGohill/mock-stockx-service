@@ -1,8 +1,10 @@
+import { useState } from "react";
 import type { StockXListingUI } from "../hooks/useListings";
 import { StatusBadge } from "./StatusBadge";
 
 interface ListingCardProps {
   listing: StockXListingUI;
+  onRefresh: () => void;
 }
 
 function formatDate(iso?: string): string {
@@ -14,9 +16,49 @@ function formatDate(iso?: string): string {
   }
 }
 
-export function ListingCard({ listing }: ListingCardProps) {
+export function ListingCard({ listing, onRefresh }: ListingCardProps) {
   const productName = listing.product?.productName;
   const variantName = listing.variant?.variantName;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const saleAmount = listing.amount ?? listing.ask?.amount ?? null;
+  const canSimulate = Boolean(listing.listingId && saleAmount);
+
+  const handleSimulateSale = async () => {
+    if (!canSimulate || isSubmitting) {
+      return;
+    }
+
+    setIsSubmitting(true);
+    setNotice(null);
+    setError(null);
+
+    try {
+      const response = await fetch("/__scenario/seed/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          listing_id: listing.listingId,
+          amount: saleAmount,
+          currency_code: listing.currencyCode ?? "USD",
+        }),
+      });
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || `HTTP ${response.status}`);
+      }
+
+      setNotice("Sale simulated");
+      onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to simulate sale");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <div
@@ -96,6 +138,30 @@ export function ListingCard({ listing }: ListingCardProps) {
       </div>
 
       {/* Footer */}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+        <button
+          type="button"
+          onClick={() => {
+            void handleSimulateSale();
+          }}
+          disabled={!canSimulate || isSubmitting}
+          style={{
+            border: "none",
+            borderRadius: "8px",
+            padding: "8px 12px",
+            backgroundColor: !canSimulate || isSubmitting ? "#9ca3af" : "#08cf65",
+            color: "#0a0a0a",
+            fontSize: "12px",
+            fontWeight: 700,
+            cursor: !canSimulate || isSubmitting ? "not-allowed" : "pointer",
+          }}
+        >
+          {isSubmitting ? "Simulating..." : "Simulate Sale"}
+        </button>
+        {notice ? <span style={{ fontSize: "12px", color: "#166534" }}>{notice}</span> : null}
+      </div>
+      {error ? <div style={{ fontSize: "12px", color: "#b91c1c" }}>{error}</div> : null}
+
       <div
         style={{
           fontSize: "11px",
